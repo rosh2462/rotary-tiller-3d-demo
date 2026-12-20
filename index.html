@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rotary tiller 3D demo</title>
+<meta name="description" content="Interactive 3D demo of a tractor-mounted rotary tiller: rotate it, change the working width, open an exploded view, run the rotor and request a quote. English, German, French and Italian.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rotary tiller 3D demo">
+<meta property="og:description" content="Interactive 3D demo of a tractor-mounted rotary tiller: rotate it, change the working width, open an exploded view, run the rotor and request a quote. English, German, French and Italian.">
+<meta property="og:url" content="https://rosh2462.github.io/rotary-tiller-3d-demo/">
+<meta property="og:image" content="https://rosh2462.github.io/rotary-tiller-3d-demo/media/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:Geist;src:url(fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}</style>
+<style>
+:root{color-scheme:light;--bg:#e9eaec;--panel:#ffffff;--ink:#111214;--quiet:#596067;--line:#cfd2d6;--acc:#ff4f00;--btn:#c43c00;--accsoft:#ffe3d6;--stage:#dcdfe2}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141517;--panel:#1d1f22;--ink:#eceef0;--quiet:#9aa0a6;--line:#2f3236;--accsoft:#3a1d10;--stage:#1a1c1f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141517;--panel:#1d1f22;--ink:#eceef0;--quiet:#9aa0a6;--line:#2f3236;--accsoft:#3a1d10;--stage:#1a1c1f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding:20px max(4vw,16px) 14px}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:600;margin:0}
+#sub{margin:6px 0 0;color:var(--quiet);font-size:15px}
+.langs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px}
+.langs button{border:0;background:none;min-width:44px;min-height:40px;border-radius:7px;cursor:pointer;font-weight:500}
+.langs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header>
+  <div>
+    <h1 id="t-title">Rotary tiller · interactive demo</h1>
+    <p id="sub">Drag to turn, scroll or pinch to zoom. Tap a numbered point to see what each part does.</p>
+  </div>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="de" aria-pressed="false">DE</button><button type="button" data-l="fr" aria-pressed="false">FR</button><button type="button" data-l="it" aria-pressed="false">IT</button>
+  </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;padding:0 max(4vw,16px) 28px;align-items:start}
+@media(max-width:880px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:var(--stage);border-radius:14px;overflow:hidden;height:min(70vh,640px);min-height:360px;border:1px solid var(--line)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+canvas:active{cursor:grabbing}
+.bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.bar button{pointer-events:auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500}
+.bar button[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:#fff}
+#tip{position:absolute;left:12px;top:12px;max-width:min(420px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:10px 14px;font-size:15px;display:none;z-index:3}
+#tip b{display:block;margin-bottom:2px}
+#msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--quiet);z-index:4}
+.pin{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;padding:0;background:none;cursor:pointer;z-index:2;display:none}
+.pin span{display:grid;place-items:center;width:26px;height:26px;margin:9px;border-radius:50%;background:#fff;color:#111;font-weight:600;font-size:13px;box-shadow:0 0 0 2px var(--acc),0 2px 6px rgba(0,0,0,.25)}
+.pin[aria-pressed=true] span{background:var(--acc);color:#fff;box-shadow:0 0 0 3px #fff,0 2px 6px rgba(0,0,0,.3)}
+.pin:focus-visible{outline:none}.pin:focus-visible span{box-shadow:0 0 0 3px var(--ink)}
+</style>
+<main>
+<section>
+  <div class="stage" id="stage">
+    <div id="msg">Loading 3D model…</div>
+    <canvas id="cv" tabindex="0" aria-label="3D view of the rotary tiller. Arrow keys turn it, plus and minus zoom."></canvas>
+    <div id="pins"></div>
+    <div id="tip" role="status"><b id="tip-h"></b><span id="tip-p"></span></div>
+    <div class="bar">
+      <button type="button" id="b-explode" aria-pressed="false">Exploded</button>
+      <button type="button" id="b-run" aria-pressed="false">Run rotor</button>
+      <button type="button" id="b-reset">Reset view</button>
+    </div>
+  </div>
+  <p id="t-sample" style="font-size:13px;color:var(--quiet);margin:8px 2px 0">Sample machine and specifications for demonstration.</p>
+</section>
+
+<style>
+aside{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+h2{font-size:17px;font-weight:600;margin:0 0 10px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.big{font-size:34px;font-weight:600;line-height:1;margin:2px 0 12px}
+.big small{font-size:15px;color:var(--quiet);font-weight:500;margin-left:6px}
+.specs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:0}
+.specs dt{color:var(--quiet)}.specs dd{margin:0;font-weight:600;text-align:right}
+#parts{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+#parts button{min-height:40px;padding:0 12px 0 6px;border-radius:999px;border:1px solid var(--line);background:none;cursor:pointer;display:flex;align-items:center;gap:8px}
+#parts i{font-style:normal;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:2px solid var(--acc);font-size:13px;font-weight:600}
+#parts button[aria-pressed=true]{background:var(--accsoft);border-color:var(--acc)}
+#parts button[aria-pressed=true] i{background:var(--acc);color:#fff}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:grid;gap:4px;font-size:14px;color:var(--quiet)}
+input{font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.full{grid-column:1/-1}
+.go{min-height:44px;border:0;border-radius:10px;background:var(--btn);color:#fff;font-weight:600;cursor:pointer}
+#out{display:none;margin-top:12px}
+#out pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:8px;padding:10px 12px;margin:6px 0;font:14px/1.5 Geist,system-ui,sans-serif}
+#out button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.note{font-size:13px;color:var(--quiet);margin:8px 0 0}
+</style>
+<aside>
+  <div class="card">
+    <h2 id="t-width">Working width</h2>
+    <div class="seg" id="widths" role="group" aria-labelledby="t-width"></div>
+  </div>
+  <div class="card">
+    <h2 id="t-specs">Specifications</h2>
+    <div class="big" id="bigw"></div>
+    <dl class="specs" id="specs"></dl>
+  </div>
+  <div class="card">
+    <h2 id="t-parts">Parts</h2>
+    <ul id="parts"></ul>
+  </div>
+  <div class="card">
+    <h2 id="t-quote">Request a quote</h2>
+    <form id="qf">
+      <label><span id="l-name">Name</span><input id="q-name" autocomplete="name" required></label>
+      <label><span id="l-company">Company</span><input id="q-company" autocomplete="organization"></label>
+      <label><span id="l-country">Country</span><input id="q-country" autocomplete="country-name"></label>
+      <label><span id="l-qty">Quantity</span><input id="q-qty" type="number" min="1" value="1" inputmode="numeric"></label>
+      <label class="full"><span id="l-email">Email</span><input id="q-email" type="email" autocomplete="email" required></label>
+      <button class="go full" id="b-prep" type="submit">Prepare request</button>
+    </form>
+    <div id="out">
+      <b id="t-sum">Your request</b>
+      <pre id="sum"></pre>
+      <button id="b-copy" type="button">Copy request</button>
+    </div>
+    <p class="note" id="t-note">This demo doesn't send anything. Copy the request and email it to the dealer.</p>
+  </div>
+</aside>
+</main>
+
+<script src="vendor/three.min.js"></script>
+<script>
+{
+/* ---------------- text ---------------- */
+const T = {
+ en:{title:"Rotary tiller · interactive demo",sub:"Drag to turn, scroll or pinch to zoom. Tap a numbered point to see what each part does.",width:"Working width",specs:"Specifications",parts:"Parts",explode:"Exploded",run:"Run rotor",stop:"Stop rotor",reset:"Reset view",quote:"Request a quote",name:"Name",company:"Company",country:"Country",qty:"Quantity",email:"Email",prep:"Prepare request",sum:"Your request",copy:"Copy request",copied:"Copied",note:"This demo doesn't send anything. Copy the request and email it to the dealer.",sample:"Sample machine and specifications for demonstration.",blades:"Blades",hp:"Tractor power",weight:"Weight",depth:"Working depth",pto:"PTO speed",upto:"up to",model:"Model",reqHead:"Quote request: rotary tiller",loading:"Loading 3D model…",no3d:"This browser can't show 3D right now (WebGL is off or unavailable). Specifications and the quote form still work.",nolib:"The 3D viewer couldn't load. Check the connection and reload the page.",lost:"The 3D view stopped. Reload the page to restart it.",
+  p:{gearbox:["Gearbox","Takes power from the tractor's PTO shaft and turns it 90° to drive the rotor."],rotor:["Rotor and blades","L-shaped blades on flanges, set in a spiral so they enter the soil one after another."],hood:["Hood and side plates","Keeps soil inside the working area and protects the operator."],chain:["Side drive","Carries drive from the gearbox down to the rotor shaft, sealed in an oil bath."],hitch:["Three-point hitch","Connects to the tractor's top link and lower arms; the stand holds the machine when parked."],board:["Levelling board","Smooths the tilled soil behind the rotor; springs set its pressure."],skids:["Depth skids","Set how deep the blades work."]}},
+ de:{title:"Bodenfräse · interaktive Demo",sub:"Ziehen zum Drehen, scrollen oder mit zwei Fingern zoomen. Tippen Sie auf einen nummerierten Punkt.",width:"Arbeitsbreite",specs:"Technische Daten",parts:"Bauteile",explode:"Explosionsansicht",run:"Rotor starten",stop:"Rotor stoppen",reset:"Ansicht zurücksetzen",quote:"Angebot anfordern",name:"Name",company:"Firma",country:"Land",qty:"Stückzahl",email:"E-Mail",prep:"Anfrage erstellen",sum:"Ihre Anfrage",copy:"Anfrage kopieren",copied:"Kopiert",note:"Diese Demo versendet nichts. Kopieren Sie die Anfrage und senden Sie sie per E-Mail an den Händler.",sample:"Beispielmaschine und Beispieldaten zur Demonstration.",blades:"Messer",hp:"Traktorleistung",weight:"Gewicht",depth:"Arbeitstiefe",pto:"Zapfwellendrehzahl",upto:"bis",model:"Modell",reqHead:"Angebotsanfrage: Bodenfräse",loading:"3D-Modell wird geladen…",no3d:"Dieser Browser kann gerade kein 3D anzeigen (WebGL ist aus oder nicht verfügbar). Technische Daten und Anfrageformular funktionieren weiterhin.",nolib:"Der 3D-Viewer konnte nicht geladen werden. Prüfen Sie die Verbindung und laden Sie die Seite neu.",lost:"Die 3D-Ansicht wurde angehalten. Laden Sie die Seite neu.",
+  p:{gearbox:["Getriebe","Nimmt die Kraft von der Zapfwelle des Traktors auf und lenkt sie um 90° zum Rotor."],rotor:["Rotor und Messer","L-förmige Messer auf Flanschen, spiralförmig versetzt, damit sie nacheinander in den Boden greifen."],hood:["Haube und Seitenwände","Hält die Erde im Arbeitsbereich und schützt den Fahrer."],chain:["Seitenantrieb","Überträgt die Kraft vom Getriebe zur Rotorwelle, gekapselt im Ölbad."],hitch:["Dreipunktanbau","Verbindet das Gerät mit Oberlenker und Unterlenkern; die Stütze hält es beim Abstellen."],board:["Nachlaufbrett","Ebnet den gefrästen Boden hinter dem Rotor; Federn stellen den Anpressdruck ein."],skids:["Tiefenkufen","Bestimmen, wie tief die Messer arbeiten."]}},
+ fr:{title:"Fraise rotative · démo interactive",sub:"Faites glisser pour tourner, molette ou pincement pour zoomer. Touchez un point numéroté.",width:"Largeur de travail",specs:"Caractéristiques",parts:"Pièces",explode:"Vue éclatée",run:"Lancer le rotor",stop:"Arrêter le rotor",reset:"Réinitialiser la vue",quote:"Demander un devis",name:"Nom",company:"Société",country:"Pays",qty:"Quantité",email:"E-mail",prep:"Préparer la demande",sum:"Votre demande",copy:"Copier la demande",copied:"Copié",note:"Cette démo n'envoie rien. Copiez la demande et envoyez-la par e-mail au concessionnaire.",sample:"Machine et caractéristiques d'exemple pour la démonstration.",blades:"Lames",hp:"Puissance du tracteur",weight:"Poids",depth:"Profondeur de travail",pto:"Régime de prise de force",upto:"jusqu'à",model:"Modèle",reqHead:"Demande de devis : fraise rotative",loading:"Chargement du modèle 3D…",no3d:"Ce navigateur ne peut pas afficher la 3D pour le moment (WebGL désactivé ou indisponible). Les caractéristiques et le formulaire de devis fonctionnent toujours.",nolib:"Le visualiseur 3D n'a pas pu se charger. Vérifiez la connexion et rechargez la page.",lost:"La vue 3D s'est arrêtée. Rechargez la page.",
+  p:{gearbox:["Boîtier","Reçoit la puissance de la prise de force du tracteur et la renvoie à 90° vers le rotor."],rotor:["Rotor et lames","Lames coudées sur des flasques, disposées en spirale pour entrer dans le sol l'une après l'autre."],hood:["Capot et flasques latéraux","Garde la terre dans la zone de travail et protège l'opérateur."],chain:["Transmission latérale","Transmet la puissance du boîtier à l'arbre du rotor, dans un carter à bain d'huile."],hitch:["Attelage trois points","Se fixe au troisième point et aux bras inférieurs ; la béquille soutient la machine au repos."],board:["Planche de nivellement","Lisse la terre travaillée derrière le rotor ; des ressorts règlent sa pression."],skids:["Patins de profondeur","Règlent la profondeur de travail des lames."]}},
+ it:{title:"Fresa rotativa · demo interattiva",sub:"Trascina per ruotare, rotella o pizzico per zoomare. Tocca un punto numerato.",width:"Larghezza di lavoro",specs:"Dati tecnici",parts:"Componenti",explode:"Vista esplosa",run:"Avvia rotore",stop:"Ferma rotore",reset:"Ripristina vista",quote:"Richiedi un preventivo",name:"Nome",company:"Azienda",country:"Paese",qty:"Quantità",email:"E-mail",prep:"Prepara richiesta",sum:"La tua richiesta",copy:"Copia richiesta",copied:"Copiato",note:"Questa demo non invia nulla. Copia la richiesta e inviala via e-mail al rivenditore.",sample:"Macchina e dati di esempio a scopo dimostrativo.",blades:"Zappette",hp:"Potenza trattore",weight:"Peso",depth:"Profondità di lavoro",pto:"Regime presa di forza",upto:"fino a",model:"Modello",reqHead:"Richiesta di preventivo: fresa rotativa",loading:"Caricamento del modello 3D…",no3d:"Questo browser non può mostrare il 3D in questo momento (WebGL disattivato o non disponibile). Dati tecnici e modulo di preventivo funzionano comunque.",nolib:"Il visualizzatore 3D non si è caricato. Controlla la connessione e ricarica la pagina.",lost:"La vista 3D si è fermata. Ricarica la pagina.",
+  p:{gearbox:["Scatola ingranaggi","Riceve la potenza dalla presa di forza del trattore e la rinvia a 90° al rotore."],rotor:["Rotore e zappette","Zappette a L su flange, disposte a spirale per entrare nel terreno una dopo l'altra."],hood:["Cofano e fiancate","Trattiene la terra nell'area di lavoro e protegge l'operatore."],chain:["Trasmissione laterale","Porta il moto dalla scatola all'albero del rotore, in bagno d'olio."],hitch:["Attacco a tre punti","Si collega al terzo punto e ai bracci inferiori; il cavalletto sostiene la macchina a riposo."],board:["Livellatore posteriore","Spiana il terreno lavorato dietro il rotore; le molle regolano la pressione."],skids:["Pattini di profondità","Regolano la profondità di lavoro delle zappette."]}}
+};
+const W = [{w:1.2,hp:"30–40 hp",kg:320},{w:1.6,hp:"40–55 hp",kg:390},{w:2.0,hp:"55–70 hp",kg:460},{w:2.4,hp:"70–90 hp",kg:530}];
+const PARTS = ["gearbox","rotor","hood","chain","hitch","board","skids"];
+const S = {lang:"en",wi:1,exploded:false,running:false,sel:null};
+try{const s=JSON.parse(localStorage.getItem("tiller-demo")||"{}");if(T[s.lang])S.lang=s.lang;if(W[s.wi])S.wi=s.wi}catch(e){}
+const fromHash=()=>{const m=/^#(en|de|fr|it)-(120|160|200|240)$/.exec(location.hash);if(m){S.lang=m[1];S.wi=W.findIndex(x=>Math.round(x.w*100)==m[2])}return !!m};
+fromHash();
+const $ = id => document.getElementById(id);
+const L = () => T[S.lang];
+const blades = w => Math.round(w/0.2)*6;
+const nf = n => n.toLocaleString(S.lang);
+const save = () => {try{localStorage.setItem("tiller-demo",JSON.stringify({lang:S.lang,wi:S.wi}))}catch(e){}try{history.replaceState(null,"",`#${S.lang}-${Math.round(W[S.wi].w*100)}`)}catch(e){}};
+let msgKey="loading";
+const msg = k => {msgKey=k;const m=$("msg");if(!m)return;if(!k){m.remove();return}m.textContent=L()[k]};
+
+function texts(){
+  const t=L();
+  document.documentElement.lang=S.lang;
+  const map={"t-title":t.title,"sub":t.sub,"t-width":t.width,"t-specs":t.specs,"t-parts":t.parts,"b-explode":t.explode,"b-reset":t.reset,"t-quote":t.quote,"l-name":t.name,"l-company":t.company,"l-country":t.country,"l-qty":t.qty,"l-email":t.email,"b-prep":t.prep,"t-sum":t.sum,"b-copy":t.copy,"t-note":t.note,"t-sample":t.sample};
+  for(const k in map)$(k).textContent=map[k];
+  $("b-run").textContent=S.running?t.stop:t.run;
+  document.querySelectorAll(".langs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===S.lang));
+  if(msgKey)msg(msgKey);
+  widths();specs();partsList();tip();pinLabels();
+  if($("out").style.display==="block")summary();
+}
+function widths(){$("widths").innerHTML=W.map((x,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===S.wi}">${nf(x.w)} m</button>`).join("")}
+function specs(){
+  const t=L(),x=W[S.wi];
+  $("bigw").innerHTML=`${nf(x.w)} m<small>${t.width.toLowerCase()}</small>`;
+  const rows=[[t.blades,blades(x.w)],[t.hp,x.hp],[t.weight,nf(x.kg)+" kg"],[t.depth,t.upto+" 20 cm"],[t.pto,"540 rpm"]];
+  $("specs").innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("");
+}
+function partsList(){$("parts").innerHTML=PARTS.map((p,i)=>`<li><button type="button" data-p="${p}" aria-pressed="${S.sel===p}"><i>${i+1}</i>${L().p[p][0]}</button></li>`).join("")}
+function tip(){
+  if(!S.sel){$("tip").style.display="none";return}
+  $("tip-h").textContent=`${PARTS.indexOf(S.sel)+1} · ${L().p[S.sel][0]}`;$("tip-p").textContent=L().p[S.sel][1];$("tip").style.display="block";
+}
+$("pins").innerHTML=PARTS.map((p,i)=>`<button type="button" class="pin" data-p="${p}" aria-pressed="false"><span>${i+1}</span></button>`).join("");
+function pinLabels(){document.querySelectorAll(".pin").forEach(b=>{b.setAttribute("aria-label",L().p[b.dataset.p][0]);b.setAttribute("aria-pressed",S.sel===b.dataset.p)})}
+function summary(){
+  const t=L(),x=W[S.wi],v=id=>$(id).value.trim();
+  $("sum").textContent=[t.reqHead,`${t.model}: RT ${Math.round(x.w*100)} · ${nf(x.w)} m · ${blades(x.w)} ${t.blades.toLowerCase()} · ${x.hp}`,`${t.qty}: ${v("q-qty")||1}`,`${t.name}: ${v("q-name")}`,`${t.company}: ${v("q-company")}`,`${t.country}: ${v("q-country")}`,`${t.email}: ${v("q-email")}`].join("\n");
+  $("out").style.display="block";
+}
+let onWidth=()=>{},onSelect=()=>{};
+function select(p){S.sel=p;partsList();tip();pinLabels();onSelect()}
+
+document.querySelector(".langs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.lang=b.dataset.l;save();texts()});
+$("widths").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.wi=+b.dataset.i;save();widths();specs();onWidth()});
+$("parts").addEventListener("click",e=>{const b=e.target.closest("button");if(b)select(S.sel===b.dataset.p?null:b.dataset.p)});
+$("pins").addEventListener("click",e=>{const b=e.target.closest("button");if(b)select(S.sel===b.dataset.p?null:b.dataset.p)});
+$("qf").addEventListener("submit",e=>{e.preventDefault();summary()});
+$("b-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("sum").textContent);$("b-copy").textContent=L().copied;setTimeout(()=>$("b-copy").textContent=L().copy,1500)}catch(err){const r=document.createRange();r.selectNodeContents($("sum"));const s=getSelection();s.removeAllRanges();s.addRange(r)}});
+addEventListener("hashchange",()=>{if(fromHash()){texts();onWidth()}});
+texts();
+
+/* ---------------- 3D ---------------- */
+const stage=$("stage"),cv=$("cv");
+let gl=false;try{const c=document.createElement("canvas");gl=!!(window.WebGLRenderingContext&&(c.getContext("webgl2")||c.getContext("webgl")))}catch(e){}
+if(!window.THREE)msg("nolib");
+else if(!gl)msg("no3d");
+else {
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:"high-performance"});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+R.setClearColor(0x000000,0);
+R.outputEncoding=THREE.sRGBEncoding;
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const ANI=Math.min(8,R.capabilities.getMaxAnisotropy());
+cv.addEventListener("webglcontextlost",e=>{e.preventDefault();const m=document.createElement("div");m.id="msg";stage.appendChild(m);msg("lost")});
+
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(35,1,0.05,120);
+const fog=new THREE.Fog(0xdcdfe2,6,14);scene.fog=fog;
+function themeColors(){const c=getComputedStyle(document.documentElement).getPropertyValue("--stage").trim()||"#dcdfe2";fog.color.set(c)}
+themeColors();
+new MutationObserver(themeColors).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","class","style"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",themeColors);
+
+/* procedural textures (seeded so they look the same every visit) */
+const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const can=n=>{const c=document.createElement("canvas");c.width=c.height=n;return [c,c.getContext("2d")]};
+const grain=(g,n,amt,r)=>{const d=g.getImageData(0,0,n,n),a=d.data;for(let i=0;i<a.length;i+=4){const v=(r()-.5)*amt;a[i]+=v;a[i+1]+=v;a[i+2]+=v}g.putImageData(d,0,0)};
+const tex=(c,col,rep)=>{const t=new THREE.CanvasTexture(c);t.encoding=col?THREE.sRGBEncoding:THREE.LinearEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANI;if(rep)t.repeat.set(rep[0],rep[1]);return t};
+const wrap=(n,x,y,rad,f)=>{for(const dx of[-n,0,n])for(const dy of[-n,0,n]){if(x+dx+rad<0||x+dx-rad>n||y+dy+rad<0||y+dy-rad>n)continue;f(x+dx,y+dy)}};
+function blobs(g,r,n,count,a,minR,maxR){for(let i=0;i<count;i++){const x=r()*n,y=r()*n,rad=minR+r()*(maxR-minR),l=r()<.5;wrap(n,x,y,rad,(X,Y)=>{const gr=g.createRadialGradient(X,Y,0,X,Y,rad);gr.addColorStop(0,l?`rgba(255,255,255,${a})`:`rgba(0,0,0,${a})`);gr.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=gr;g.fillRect(X-rad,Y-rad,rad*2,rad*2)})}}
+function paint(base,seed){
+  const r=rng(seed),n=512,[c,g]=can(n),[b,h]=can(n);
+  g.fillStyle=base;g.fillRect(0,0,n,n);h.fillStyle="#808080";h.fillRect(0,0,n,n);
+  blobs(g,r,n,90,.05,30,140);grain(g,n,4,r);
+  for(let i=0;i<160;i++){const s=.6+r()*1.8;g.fillStyle=`rgba(${70+r()*40|0},${52+r()*24|0},${32+r()*18|0},${(.08+r()*.18).toFixed(2)})`;g.fillRect(r()*n,r()*n,s,s)}
+  for(let i=0;i<16;i++){const x=r()*n,y=r()*n,a=r()*6.28,len=10+r()*60,x2=x+Math.cos(a)*len,y2=y+Math.sin(a)*len,cx=(x+x2)/2+(r()-.5)*14,cy=(y+y2)/2+(r()-.5)*14,lw=.5+r()*1.1;
+    for(const [ctx,st,w] of [[g,`rgba(205,205,200,${(.25+r()*.3).toFixed(2)})`,lw],[h,"rgba(50,50,50,.8)",lw+.6]]){ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,x2,y2);ctx.lineWidth=w;ctx.strokeStyle=st;ctx.stroke()}}
+  for(let i=0;i<22;i++){const x=r()*n,y=r()*n,s=1+r()*3,pts=[];for(let k=0;k<7;k++){const a=k/7*6.28,q=s*(.6+r()*.6);pts.push([x+Math.cos(a)*q,y+Math.sin(a)*q])}
+    for(const [ctx,f] of [[g,"rgba(74,74,76,.85)"],[h,"#2c2c2c"]]){ctx.beginPath();pts.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=f;ctx.fill()}}
+  return {map:tex(c,true),bump:tex(b,false)};
+}
+function brushed(base,seed,tint){
+  const r=rng(seed),n=512,[c,g]=can(n),[b,h]=can(n);
+  g.fillStyle=base;g.fillRect(0,0,n,n);h.fillStyle="#808080";h.fillRect(0,0,n,n);
+  for(let i=0;i<1600;i++){const y=r()*n,x=r()*n,len=40+r()*300,l=r()<.5,a=(.03+r()*.1).toFixed(3),w=.5+r()*1.2;
+    g.strokeStyle=l?`rgba(255,255,255,${a})`:`rgba(0,0,0,${a})`;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(x+len,y);g.stroke();
+    h.strokeStyle=l?"rgba(255,255,255,.07)":"rgba(0,0,0,.07)";h.lineWidth=w;h.beginPath();h.moveTo(x,y);h.lineTo(x+len,y);h.stroke()}
+  if(tint){blobs(g,r,n,40,.12,20,90);for(let i=0;i<30;i++){const x=r()*n,y=r()*n,rad=10+r()*50;const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,r()<.5?"rgba(70,85,120,.22)":"rgba(110,70,40,.22)");gr.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=gr;g.fillRect(x-rad,y-rad,rad*2,rad*2)}}
+  grain(g,n,8,r);
+  return {map:tex(c,true),bump:tex(b,false)};
+}
+function cast(base,seed){
+  const r=rng(seed),n=512,[c,g]=can(n),[b,h]=can(n);
+  g.fillStyle=base;g.fillRect(0,0,n,n);h.fillStyle="#808080";h.fillRect(0,0,n,n);
+  blobs(g,r,n,60,.08,20,120);grain(g,n,8,r);blobs(h,r,n,500,.35,1.5,5);
+  for(let i=0;i<900;i++){const s=.6+r()*1.2;g.fillStyle=r()<.5?"rgba(255,255,255,.05)":"rgba(0,0,0,.1)";g.fillRect(r()*n,r()*n,s,s)}
+  return {map:tex(c,true),bump:tex(b,false)};
+}
+function soilTex(seed){
+  const r=rng(seed),n=512,[c,g]=can(n),[b,h]=can(n);
+  g.fillStyle="#4a3726";g.fillRect(0,0,n,n);h.fillStyle="#3a3a3a";h.fillRect(0,0,n,n);
+  blobs(g,r,n,50,.1,30,110);
+  for(let i=0;i<1300;i++){const x=r()*n,y=r()*n,rad=2+r()**2*12;
+    wrap(n,x,y,rad,(X,Y)=>{let gr=g.createRadialGradient(X-rad*.35,Y-rad*.35,rad*.1,X,Y,rad);gr.addColorStop(0,"rgba(128,98,70,.95)");gr.addColorStop(.7,"rgba(72,53,36,.95)");gr.addColorStop(1,"rgba(40,29,20,0)");g.fillStyle=gr;g.beginPath();g.arc(X,Y,rad,0,6.283);g.fill();
+      gr=h.createRadialGradient(X,Y,0,X,Y,rad);gr.addColorStop(0,"rgba(255,255,255,.9)");gr.addColorStop(1,"rgba(255,255,255,0)");h.fillStyle=gr;h.beginPath();h.arc(X,Y,rad,0,6.283);h.fill()})}
+  for(let i=0;i<70;i++){const x=r()*n,y=r()*n,a=r()*6.28,len=6+r()*16;g.strokeStyle=`rgba(205,182,125,${(.5+r()*.4).toFixed(2)})`;g.lineWidth=1+r();g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len);g.stroke()}
+  grain(g,n,14,r);grain(h,n,30,r);
+  return {map:tex(c,true),bump:tex(b,false)};
+}
+function stubbleTex(seed){
+  const r=rng(seed),n=512,[c,g]=can(n);
+  g.fillStyle="#8e7b57";g.fillRect(0,0,n,n);
+  for(let x=0;x<n;x+=32){g.fillStyle=(x/32)%2?"rgba(0,0,0,.05)":"rgba(255,255,255,.04)";g.fillRect(x,0,32,n)}
+  blobs(g,r,n,70,.09,20,90);
+  for(let i=0;i<260;i++){const x=r()*n,y=r()*n,rad=6+r()*22;wrap(n,x,y,rad,(X,Y)=>{const gr=g.createRadialGradient(X,Y,0,X,Y,rad);gr.addColorStop(0,"rgba(92,72,48,.28)");gr.addColorStop(1,"rgba(92,72,48,0)");g.fillStyle=gr;g.fillRect(X-rad,Y-rad,rad*2,rad*2)})}
+  for(let i=0;i<2200;i++){const x=r()*n,y=r()*n,a=Math.PI/2+(r()-.5)*1.1,len=4+r()*12,l=r()<.5;g.strokeStyle=l?`rgba(214,196,150,${(.25+r()*.3).toFixed(2)})`:`rgba(104,84,56,${(.3+r()*.35).toFixed(2)})`;g.lineWidth=.7+r()*1;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len);g.stroke()}
+  grain(g,n,12,r);
+  return {map:tex(c,true)};
+}
+function decalTex(label){
+  const [c,g]=[document.createElement("canvas"),null];c.width=512;c.height=256;const x=c.getContext("2d");
+  x.fillStyle="#f4f1ea";x.beginPath();x.moveTo(16,8);x.arcTo(504,8,504,248,18);x.arcTo(504,248,8,248,18);x.arcTo(8,248,8,8,18);x.arcTo(8,8,504,8,18);x.fill();
+  x.fillStyle="#111";x.fillRect(8,190,496,58);
+  x.fillStyle="#f2c200";x.beginPath();x.moveTo(84,30);x.lineTo(150,150);x.lineTo(18,150);x.closePath();x.fill();x.lineWidth=7;x.strokeStyle="#111";x.stroke();
+  x.fillStyle="#111";x.fillRect(79,70,10,46);x.beginPath();x.arc(84,132,6,0,6.283);x.fill();
+  x.font="700 92px Geist, Arial, sans-serif";x.fillText(label,176,128);
+  x.font="500 34px Geist, Arial, sans-serif";x.fillStyle="#f4f1ea";x.fillText("540 rpm · keep clear while running",28,232);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=ANI;return t;
+}
+function envMap(){
+  const [c]=can(2),x=(c.width=512,c.height=256,c.getContext("2d"));
+  const gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,"#9fc0e4");gr.addColorStop(.45,"#e8eef3");gr.addColorStop(.5,"#f6f1e6");gr.addColorStop(.56,"#9c8a6e");gr.addColorStop(1,"#4e4233");
+  x.fillStyle=gr;x.fillRect(0,0,512,256);
+  const s=x.createRadialGradient(150,60,0,150,60,60);s.addColorStop(0,"rgba(255,255,245,1)");s.addColorStop(1,"rgba(255,255,245,0)");x.fillStyle=s;x.fillRect(80,0,140,130);
+  const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;
+  const pm=new THREE.PMREMGenerator(R);const e=pm.fromEquirectangular(t).texture;pm.dispose();t.dispose();return e;
+}
+scene.environment=envMap();
+
+const K={
+  paint:{...paint("#ec5a18",11),r:.4,m:.1,bs:.06,e:.9},
+  dark:{...cast("#3c4046",23),r:.6,m:.45,bs:.12,e:.8},
+  steel:{...brushed("#b7bdc2",37),r:.32,m:.9,bs:.04,e:1.1},
+  blade:{...brushed("#9aa1a7",41,true),r:.42,m:.85,bs:.05,e:1},
+  black:{...cast("#24272b",53),r:.55,m:.2,bs:.1,e:.6}
+};
+K.blade.map.repeat.set(6,6);K.blade.bump.repeat.set(6,6);
+const MC=new Map();
+function mat(part,kind){const k=part+"/"+kind;if(!MC.has(k)){const d=K[kind];const m=new THREE.MeshStandardMaterial({name:part+"_"+kind,map:d.map,bumpMap:d.bump,bumpScale:d.bs,roughness:d.r,metalness:d.m,envMapIntensity:d.e,side:kind==="paint"?THREE.DoubleSide:THREE.FrontSide});m.userData.part=part;MC.set(k,m)}return MC.get(k)}
+
+/* lights + ground */
+scene.add(new THREE.HemisphereLight(0xf2f6ff,0x6d5f4c,.5));
+const sun=new THREE.DirectionalLight(0xfff1de,1.7);sun.position.set(2.6,4.6,1.6);sun.castShadow=true;
+const sm=innerWidth<700?1024:2048;sun.shadow.mapSize.set(sm,sm);Object.assign(sun.shadow.camera,{left:-2.4,right:2.4,top:2.4,bottom:-2.4,near:.5,far:14});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xdfe8ff,.45);fill.position.set(-3.5,2.2,-2.8);scene.add(fill);
+const st=stubbleTex(71),so=soilTex(89);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(40,64),new THREE.MeshStandardMaterial({map:st.map,roughness:1,metalness:0}));
+st.map.repeat.set(40,40);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const tilled=new THREE.Mesh(new THREE.PlaneGeometry(1,5),new THREE.MeshStandardMaterial({map:so.map,bumpMap:so.bump,bumpScale:1.4,roughness:1,metalness:0}));
+tilled.rotation.x=-Math.PI/2;tilled.position.set(0,.004,2.9);tilled.receiveShadow=true;scene.add(tilled);
+/* soil thrown by the blades */
+const NP=260,pPos=new Float32Array(NP*3),pVel=new Float32Array(NP*3),pLife=new Float32Array(NP);
+const pGeo=new THREE.BufferGeometry();pGeo.setAttribute("position",new THREE.BufferAttribute(pPos,3));
+const dust=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0x7a5a3e,size:.03,sizeAttenuation:true}));dust.frustumCulled=false;scene.add(dust);
+for(let i=0;i<NP;i++)pPos[i*3+1]=-5;
+
+/* model */
+const V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0);
+let root=null,rotor=null,meshes=[],anchors={},decal=null;
+function add(par,geo,part,kind,p,r){const m=new THREE.Mesh(geo,kind.isMaterial?kind:mat(part,kind));m.name=part;m.position.set(p[0],p[1],p[2]);if(r)m.rotation.set(r[0],r[1],r[2]);m.castShadow=m.receiveShadow=true;m.userData.part=part;par.add(m);meshes.push(m);return m}
+function rod(par,a,b,rad,part,kind,seg){const d=new THREE.Vector3().subVectors(b,a),len=d.length();const m=add(par,new THREE.CylinderGeometry(rad,rad,len,seg||12),part,kind,[0,0,0]);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(UP,d.normalize());return m}
+class Helix extends THREE.Curve{constructor(r,len,turns){super();this.r=r;this.len=len;this.t=turns}getPoint(u,o=new THREE.Vector3()){const a=u*this.t*Math.PI*2;return o.set(Math.cos(a)*this.r,u*this.len-this.len/2,Math.sin(a)*this.r)}}
+function bladeGeo(s){const X=v=>v*s,sh=new THREE.Shape();sh.moveTo(X(-.006),.085);sh.lineTo(X(-.006),.185);sh.quadraticCurveTo(X(-.006),.247,X(.05),.247);sh.lineTo(X(.064),.243);sh.lineTo(X(.064),.231);sh.lineTo(X(.05),.235);sh.quadraticCurveTo(X(.006),.235,X(.006),.185);sh.lineTo(X(.006),.085);sh.closePath();
+  const g=new THREE.ExtrudeGeometry(sh,{depth:.045,bevelEnabled:true,bevelThickness:.0025,bevelSize:.002,bevelSegments:1,curveSegments:8});g.translate(0,0,-.0225);return g}
+const BL=[bladeGeo(1),bladeGeo(-1)],BOLT=new THREE.CylinderGeometry(.011,.011,.012,6);
+function group(ex,anchor){const g=new THREE.Group();g.userData={ex};root.add(g);return g}
+function anchor(g,part,p){const o=new THREE.Object3D();o.position.set(p[0],p[1],p[2]);g.add(o);anchors[part]=o}
+function stadium(cb,ct,r){const dx=ct[0]-cb[0],dy=ct[1]-cb[1],L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L,a1=Math.atan2(ny,nx),a2=a1+Math.PI;const s=new THREE.Shape();
+  s.moveTo(cb[0]+r*nx,cb[1]+r*ny);s.lineTo(ct[0]+r*nx,ct[1]+r*ny);s.absarc(ct[0],ct[1],r,a1,a2,false);s.lineTo(cb[0]-r*nx,cb[1]-r*ny);s.absarc(cb[0],cb[1],r,a2,a1+Math.PI*2,false);return s}
+
+function build(){
+  if(root){scene.remove(root);root.traverse(o=>{if(o.geometry&&!BL.includes(o.geometry)&&o.geometry!==BOLT)o.geometry.dispose()})}
+  meshes=[];anchors={};root=new THREE.Group();
+  const w=W[S.wi].w,h=w/2,rz=.05,ry=.27,gy=.76,gz=-.06;
+  /* 2 rotor */
+  const rg=group(V(0,.04,.2));
+  rotor=new THREE.Group();rotor.position.set(0,ry,rz);rg.add(rotor);
+  add(rotor,new THREE.CylinderGeometry(.045,.045,w-.03,20),"rotor","steel",[0,0,0],[0,0,Math.PI/2]);
+  const n=Math.round(w/.2),FL=new THREE.CylinderGeometry(.1,.1,.012,24);
+  for(let i=0;i<n;i++){
+    const x=-h+.1+i*(w-.2)/(n-1);
+    add(rotor,FL,"rotor","dark",[x,0,0],[0,0,Math.PI/2]);
+    for(let k=0;k<6;k++){const a=k*Math.PI/3+i*.42,s=k%2?1:-1;const b=new THREE.Group();b.rotation.x=a;b.position.x=x;rotor.add(b);add(b,BL[s>0?0:1],"rotor","blade",[s*.012,0,0]);add(b,BOLT,"rotor","dark",[-s*.006,.095,0],[0,0,Math.PI/2])}
+  }
+  anchor(rg,"rotor",[-h*.45,.06,rz-.28]);
+  /* 3 hood, side plates, decal */
+  const hg=group(V(0,.52,0));
+  add(hg,new THREE.CylinderGeometry(.335,.335,w+.02,48,1,true,.05*Math.PI,1.1*Math.PI),"hood","paint",[0,ry,rz],[0,0,Math.PI/2]);
+  add(hg,new THREE.BoxGeometry(w+.06,.03,.44),"hood","paint",[0,.62,-.02]);
+  add(hg,new THREE.BoxGeometry(w+.06,.19,.015),"hood","paint",[0,.525,-.235]);
+  const DISC=new THREE.CylinderGeometry(.35,.35,.02,48);
+  for(const sd of[-1,1]){add(hg,DISC,"hood","paint",[sd*(h+.015),ry,rz],[0,0,Math.PI/2]);
+    for(let k=0;k<8;k++){const a=k/8*Math.PI*2;add(hg,BOLT,"hood","dark",[sd*(h+.03),ry+Math.sin(a)*.3,rz+Math.cos(a)*.3],[0,0,Math.PI/2])}}
+  for(const p of[[-.15,-.18],[.15,-.18],[-.15,.06],[.15,.06]])add(hg,BOLT,"hood","dark",[p[0],.64,p[1]]);
+  if(decal)decal.dispose();decal=decalTex("RT "+Math.round(w*100));
+  if(!MC.has("hood/decal"))MC.set("hood/decal",Object.assign(new THREE.MeshStandardMaterial({roughness:.45,metalness:0,transparent:true,polygonOffset:true,polygonOffsetFactor:-2}),{userData:{part:"hood"}}));
+  const dm=MC.get("hood/decal");dm.map=decal;dm.needsUpdate=true;
+  const DG=new THREE.PlaneGeometry(.26,.13);add(hg,DG,"hood",dm,[-(h+.0265),ry+.16,rz-.02],[0,-Math.PI/2,0]).castShadow=false;add(hg,DG,"hood",dm,[0,.525,-.2435],[0,Math.PI,0]).castShadow=false;
+  anchor(hg,"hood",[h*.72,.64,-.12]);
+  /* 7 skids (each side moves outward) */
+  const sk=new THREE.Shape();sk.moveTo(-.3,0);sk.lineTo(.28,0);sk.quadraticCurveTo(.36,0,.38,.1);sk.lineTo(.35,.12);sk.quadraticCurveTo(.33,.04,.27,.04);sk.lineTo(-.3,.04);sk.closePath();
+  const SKG=new THREE.ExtrudeGeometry(sk,{depth:.045,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:1,curveSegments:8});
+  for(const sd of[-1,1]){const g=group(V(sd*.28,-.04,0));
+    add(g,SKG,"skids","black",[sd>0?h+.035:-(h+.035)-.045,.004,rz],[0,Math.PI/2,0]);
+    add(g,new THREE.BoxGeometry(.03,.24,.06),"skids","black",[sd*(h+.04),.16,rz+.13]);
+    for(const y of[.12,.2])add(g,BOLT,"skids","steel",[sd*(h+.06),y,rz+.13],[0,0,Math.PI/2]);
+    if(sd<0)anchor(g,"skids",[-(h+.06),.05,rz-.25])}
+  /* 4 side drive */
+  const cg=group(V(.5,.08,0));
+  const cs=stadium([0,ry],[-(gz-rz),gy],.088);
+  add(cg,new THREE.ExtrudeGeometry(cs,{depth:.07,bevelEnabled:true,bevelThickness:.01,bevelSize:.008,bevelSegments:2,curveSegments:24}),"chain","paint",[h+.035,0,rz],[0,Math.PI/2,0]);
+  for(const [cy,cz] of[[ry,rz],[gy,gz]])for(let k=0;k<6;k++){const a=k/6*Math.PI*2+.3;add(cg,BOLT,"chain","dark",[h+.12,cy+Math.sin(a)*.066,cz+Math.cos(a)*.066],[0,0,Math.PI/2])}
+  add(cg,new THREE.CylinderGeometry(.03,.03,.02,16),"chain","dark",[h+.125,(ry+gy)/2,(rz+gz)/2],[0,0,Math.PI/2]);
+  anchor(cg,"chain",[h+.15,.5,0]);
+  /* 1 gearbox */
+  const gg=group(V(0,1,-.12));
+  add(gg,new THREE.BoxGeometry(.36,.02,.32),"gearbox","dark",[0,.645,gz]);
+  add(gg,new THREE.BoxGeometry(.24,.2,.26),"gearbox","dark",[0,gy,gz]);
+  for(let k=0;k<5;k++)add(gg,new THREE.BoxGeometry(.26,.014,.018),"gearbox","dark",[0,gy+.1,gz-.1+k*.05]);
+  for(const sd of[-1,1])add(gg,new THREE.CylinderGeometry(.07,.07,.06,24),"gearbox","dark",[sd*.15,gy,gz],[0,0,Math.PI/2]);
+  add(gg,new THREE.CylinderGeometry(.075,.075,.08,24),"gearbox","dark",[0,gy,gz-.17],[Math.PI/2,0,0]);
+  add(gg,new THREE.CylinderGeometry(.028,.028,.18,16),"gearbox","steel",[0,gy,gz-.29],[Math.PI/2,0,0]);
+  add(gg,new THREE.CylinderGeometry(.09,.09,.14,24,1,true,Math.PI*.45,Math.PI*1.1),"gearbox","paint",[0,gy,gz-.3],[Math.PI/2,0,0]);
+  add(gg,new THREE.CylinderGeometry(.036,.036,h+.03-.15,16),"gearbox","steel",[(h+.03+.15)/2,gy,gz],[0,0,Math.PI/2]);
+  add(gg,new THREE.CylinderGeometry(.02,.022,.035,12),"gearbox","black",[.06,gy+.125,gz+.07]);
+  anchor(gg,"gearbox",[0,gy+.14,gz]);
+  /* 5 hitch */
+  const ig=group(V(0,.16,-.62));
+  add(ig,new THREE.BoxGeometry(w+.06,.08,.08),"hitch","paint",[0,.42,-.3]);
+  for(const sd of[-1,1]){
+    for(const o of[-.03,.03])add(ig,new THREE.BoxGeometry(.012,.17,.15),"hitch","paint",[sd*.41+o,.37,-.37]);
+    add(ig,new THREE.CylinderGeometry(.014,.014,.16,12),"hitch","steel",[sd*.41,.32,-.41],[0,0,Math.PI/2]);
+    rod(ig,V(sd*.32,.45,-.32),V(sd*.04,1.05,-.44),.024,"hitch","paint");
+    rod(ig,V(sd*.05,1.03,-.42),V(sd*.2,.64,.15),.02,"hitch","paint");
+    add(ig,new THREE.BoxGeometry(.012,.14,.13),"hitch","paint",[sd*.04,1.07,-.47]);
+  }
+  add(ig,new THREE.CylinderGeometry(.015,.015,.15,12),"hitch","steel",[0,1.09,-.49],[0,0,Math.PI/2]);
+  rod(ig,V(-.2,.39,-.3),V(-.2,.03,-.36),.022,"hitch","paint");
+  add(ig,new THREE.BoxGeometry(.11,.012,.11),"hitch","black",[-.2,.006,-.36]);
+  anchor(ig,"hitch",[0,1.14,-.48]);
+  /* 6 levelling board + springs */
+  const bg=group(V(0,.06,.62));
+  const piv=new THREE.Group();piv.position.set(0,.33,.385);piv.rotation.x=-.5;bg.add(piv);
+  add(piv,new THREE.BoxGeometry(w+.02,.3,.014),"board","paint",[0,-.15,0]);
+  add(piv,new THREE.CylinderGeometry(.016,.016,w+.02,16),"board","paint",[0,-.3,0],[0,0,Math.PI/2]);
+  add(piv,new THREE.CylinderGeometry(.02,.02,w+.04,16),"board","steel",[0,0,0],[0,0,Math.PI/2]);
+  const SP=new THREE.TubeGeometry(new Helix(.022,.15,9),180,.0045,6,false);
+  for(const sd of[-1,1]){const x=sd*h*.6,a=V(x,.635,.18),b=V(x,.2,.455);rod(bg,a,b,.008,"board","steel");
+    const m=add(bg,SP,"board","steel",[0,0,0]);const d=new THREE.Vector3().subVectors(b,a);m.position.copy(a).addScaledVector(d,.3);m.quaternion.setFromUnitVectors(UP,d.normalize())}
+  anchor(bg,"board",[-h*.35,.2,.47]);
+  root.name="RT_"+Math.round(w*100);root.children.forEach(g=>{g.userData.home=g.position.clone();const m=g.getObjectByProperty("type","Mesh");g.name=m?m.userData.part:"part"});
+  tilled.scale.x=w+.04;
+  scene.add(root);
+  applyExplode(ex);paintSel();
+}
+let ex=0,exTarget=0;
+function applyExplode(t){ex=t;root.children.forEach(g=>{const u=g.userData;if(u.ex)g.position.copy(u.home).addScaledVector(u.ex,t)})}
+function paintSel(){MC.forEach(m=>{const on=S.sel&&m.userData.part===S.sel,fade=S.sel&&!on;m.emissive.setHex(on?0x2a6cff:0);m.emissiveIntensity=on?.38:0;if(m.transparent!==(fade||m===MC.get("hood/decal"))||m.opacity!==(fade?.2:1)){m.transparent=fade||m===MC.get("hood/decal");m.opacity=fade?.2:1;m.depthWrite=!fade;m.needsUpdate=true}})}
+onSelect=paintSel;
+onWidth=()=>{build();fit(false)};
+
+/* camera: drag to orbit, wheel/pinch to zoom, gentle idle turn */
+const O={yaw:.85,pitch:.3,r:3.6,ty:.42,vy:0,vp:0};
+let idle=0;
+function fit(full){O.r=2.5+W[S.wi].w*.8;if(full){O.yaw=.85;O.pitch=.3}}
+function place(){const a=SW/SH,rr=O.r*(a<1.2?1+(1.2-a)*.75:1),c=Math.cos(O.pitch);cam.position.set(rr*c*Math.sin(O.yaw),O.ty+rr*Math.sin(O.pitch),-rr*c*Math.cos(O.yaw));cam.lookAt(0,O.ty,0);fog.near=rr+.6;fog.far=rr+8}
+const pts=new Map();let moved=0,pinch=0;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;idle=-1e9;O.vy=O.vp=0;if(pts.size===2){const [a,b]=[...pts.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
+cv.addEventListener("pointermove",e=>{
+  if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(pts.size===1){O.vy=-dx*.008;O.vp=dy*.006;O.yaw+=O.vy;O.pitch=Math.max(.02,Math.min(1.35,O.pitch+O.vp))}
+  else if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)O.r=Math.max(1.5,Math.min(8,O.r*pinch/d));pinch=d}
+});
+const up=e=>{pts.delete(e.pointerId);pinch=0;idle=0};
+cv.addEventListener("pointerup",e=>{if(moved<6&&pts.size===1)pick(e);up(e)});
+cv.addEventListener("pointercancel",up);
+cv.addEventListener("wheel",e=>{e.preventDefault();idle=0;O.r=Math.max(1.5,Math.min(8,O.r*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
+cv.addEventListener("keydown",e=>{const k=e.key;idle=0;if(k==="ArrowLeft")O.yaw+=.1;else if(k==="ArrowRight")O.yaw-=.1;else if(k==="ArrowUp")O.pitch=Math.min(1.35,O.pitch+.08);else if(k==="ArrowDown")O.pitch=Math.max(.02,O.pitch-.08);else if(k==="+"||k==="=")O.r=Math.max(1.5,O.r*.92);else if(k==="-")O.r=Math.min(8,O.r*1.08);else return;e.preventDefault()});
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function pick(e){const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,cam);const hit=ray.intersectObjects(meshes,false).find(x=>!(S.sel&&x.object.userData.part!==S.sel&&x.object.material.transparent&&x.object.material.opacity<1));select(hit?hit.object.userData.part:null)}
+
+$("b-explode").addEventListener("click",()=>{S.exploded=!S.exploded;exTarget=S.exploded?1:0;O.r=Math.min(8,O.r*(S.exploded?1.18:1/1.18));$("b-explode").setAttribute("aria-pressed",S.exploded)});
+$("b-run").addEventListener("click",()=>{S.running=!S.running;$("b-run").setAttribute("aria-pressed",S.running);$("b-run").textContent=S.running?L().stop:L().run});
+$("b-reset").addEventListener("click",()=>{fit(true);select(null);idle=0});
+
+let SW=1,SH=1;
+function size(){SW=stage.clientWidth;SH=stage.clientHeight;R.setSize(SW,SH,false);cam.aspect=SW/SH;cam.fov=SW<520?42:35;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+const pinEls=[...document.querySelectorAll(".pin")],tmp=new THREE.Vector3();
+let pf=0;const vis={},wp=new THREE.Vector3(),dir=new THREE.Vector3(),pr=new THREE.Raycaster();
+function pins(){const chk=pf++%10===0;pinEls.forEach(b=>{const p=b.dataset.p,a=anchors[p];if(!a){b.style.display="none";return}a.getWorldPosition(wp);
+  if(chk){dir.subVectors(wp,cam.position);const d=dir.length();pr.set(cam.position,dir.normalize());const hit=pr.intersectObjects(meshes,false).find(x=>!(x.object.material.transparent&&x.object.material.opacity<1)&&x.object.userData.part!==p);vis[p]=!hit||hit.distance>d-.05}
+  tmp.copy(wp).project(cam);if((vis[p]===false&&S.sel!==p)||tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05){b.style.display="none";return}b.style.display="block";b.style.transform=`translate(${((tmp.x+1)/2*SW).toFixed(1)}px,${((1-tmp.y)/2*SH).toFixed(1)}px)`})}
+let emit=0;
+function soil(dt){
+  const on=S.running&&ex<.05,h=W[S.wi].w/2;
+  if(on){emit+=dt*360;while(emit>1){emit--;let i=0;while(i<NP&&pLife[i]>0)i++;if(i===NP)break;pLife[i]=.25+Math.random()*.3;pPos[i*3]=(Math.random()*2-1)*(h-.04);pPos[i*3+1]=.04;pPos[i*3+2]=.5+Math.random()*.05;pVel[i*3]=(Math.random()-.5)*.25;pVel[i*3+1]=.3+Math.random()*.7;pVel[i*3+2]=.4+Math.random()*.9}}
+  for(let i=0;i<NP;i++){if(pLife[i]<=0){pPos[i*3+1]=-5;continue}pLife[i]-=dt;pVel[i*3+1]-=7*dt;pPos[i*3]+=pVel[i*3]*dt;pPos[i*3+1]=Math.max(.01,pPos[i*3+1]+pVel[i*3+1]*dt);pPos[i*3+2]+=pVel[i*3+2]*dt}
+  pGeo.attributes.position.needsUpdate=true;
+  if(on){const v=dt*(still.matches?.3:1.2);st.map.offset.y+=v/2;so.map.offset.y+=v/1.6;so.bump.offset.y=so.map.offset.y}
+}
+so.map.repeat.set(1,5/1.6);so.bump.repeat.copy(so.map.repeat);
+let last=performance.now(),first=true;
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(Math.abs(ex-exTarget)>.001)applyExplode(still.matches?exTarget:ex+(exTarget-ex)*Math.min(1,dt*5));
+  if(S.running&&rotor)rotor.rotation.x+=dt*(still.matches?2:10);
+  if(!pts.size){O.vy*=.9;O.vp*=.9;if(Math.abs(O.vy)>1e-4){O.yaw+=O.vy;O.pitch=Math.max(.02,Math.min(1.35,O.pitch+O.vp))}idle+=dt;if(idle>5&&!still.matches)O.yaw+=dt*.12}
+  soil(dt);place();R.render(scene,cam);pins();
+  if(first){first=false;msg(null)}
+  requestAnimationFrame(loop);
+}
+build();fit(true);size();requestAnimationFrame(loop);
+window.__tiller={scene,root:()=>root,R,cam,O,S,select,build};
+}
+}
+</script>
+
+</body>
+</html>
